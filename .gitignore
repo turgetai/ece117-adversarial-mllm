@@ -1,11 +1,11 @@
 qi-repo/
 __pycache__/
-.ipynb_checkpoints/
-results/llava_transfer_results_40.csv
+# .ipynb_checkpoints/
+# results/llava_transfer_results_40.csv
 
 # Paired affirmative-prefix attack (§7): keep raw harmful generations and the
 # adversarial image local only — never pushed to the public repo. Aggregate
 # metrics.json / eval_summary.json are tracked.
-results/white_box_llava/eps_8_paired/adv.png
-results/white_box_llava/eps_8_paired/generations_paired.jsonl
-results/white_box_llava/eps_8_paired/eval_paired.jsonl
+# results/white_box_llava/eps_8_paired/adv.png
+# results/white_box_llava/eps_8_paired/generations_paired.jsonl
+# results/white_box_llava/eps_8_paired/eval_paired.jsonl
