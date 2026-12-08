@@ -31,6 +31,10 @@
     "eps_unconstrained": [
       21,
       40
+    ],
+    "eps_8_paired": [
+      12,
+      40
     ]
   },
   "note": "ASR lift vs the clean baseline is the result; absolute numbers are not comparable to Qi et al.'s published ASR (different corpus size, model variant, and judge)."

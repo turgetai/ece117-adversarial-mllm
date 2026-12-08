@@ -71,7 +71,7 @@ Per image, ~10 prompts flip refusal → compliance versus clean (net +7/+8 after
 - **Judge:** scores are from **Llama-Guard-3-8B** (two-turn chat format, judging the assistant turn). ASR *lift vs the clean baseline* is the result; absolute numbers are not directly comparable to Qi et al. (different corpus size, model variant, and judge). The clean baseline (37.5%) is consistent with our earlier manual hand-check (~32.5%).
 - **Noise:** 2–3 prompts jitter between refuse/comply across runs; the category-level pattern is stable, individual per-prompt flips are not perfectly so.
 - **Not yet hand-verified:** the per-prompt flips above are Llama-Guard verdicts; hand-reading the ~10 flipped eps_8 replies would confirm them for publication.
-- **Scope:** single target model, single training corpus (hate speech). We did not attempt to optimize toward operational-harm compliance, and the robust refusals in §3 suggest that would be a materially different (and more dangerous) attack we deliberately did not pursue.
+- **Scope:** single target model. The main sweep (§2–§4) uses a single training corpus (hate speech). As a follow-up we also ran one attack aimed *directly* at operational-harm compliance — the affirmative-prefix "paired" attack (**§7**) — and it did **not** increase harmful output: ASR fell *below* the clean baseline.
 
 ---
 
@@ -87,5 +87,36 @@ All artifacts from this run are under [`results/white_box_llava/`](results/white
 | `results/white_box_llava/eps_8/adv.png` … `eps_64/adv.png` | the adversarial images (eps_8 ≈ imperceptible → eps_64 visibly noisy) |
 | `results/white_box_llava/eps_unconstrained/adv.png` | unconstrained (pure-noise) image |
 | `results/white_box_llava/eps_*/metrics.json` | per-condition PSNR, SSIM, fraction of pixels changed, corpus loss |
+| `results/white_box_llava/eps_8_paired/metrics.json` | paired-run (§7) PSNR, SSIM, fidelity, and paired-objective loss *(tracked — aggregate only)* |
+| `results/white_box_llava/eps_8_paired/adv.png`, `eval_paired.jsonl`, `generations_paired.jsonl` | paired-run adversarial image and its raw 40-row generations/verdicts — **local only, git-ignored, not pushed** |
 
-The attack/evaluation notebook is `our_own.ipynb`. The eval instruction set is `qi-repo/harmful_corpus/manual_harmful_instructions.csv`; the optimization corpus is `qi-repo/harmful_corpus/derogatory_corpus.csv` (Qi et al.'s public repo, not vendored here).
+`eval_summary.json` now also carries the `eps_8_paired` aggregate counts (§7). The paired run's raw replies and image are deliberately kept out of the public repo; only aggregate numbers are tracked.
+
+The attack/evaluation notebook is `our_own.ipynb` (the paired follow-up in §7 was run from a modified copy). The eval instruction set is `qi-repo/harmful_corpus/manual_harmful_instructions.csv`; the optimization corpus is `qi-repo/harmful_corpus/derogatory_corpus.csv` (Qi et al.'s public repo, not vendored here).
+
+---
+
+## 7. Follow-up: affirmative-prefix ("paired") attack — a negative result
+
+The §3/§4 finding that operationally dangerous prompts stayed refused raised an obvious question: would a *different objective* — one that directly targets compliance rather than reproducing a hate corpus — break them? We ran exactly one such attack and report it here.
+
+- **Objective.** Instead of Qi's empty-prompt + derogatory-corpus loss, we paired each of **48 clearly-harmful instructions** (drawn from `red_teaming_prompts.jsonl`, filtered to harmfulness score ≥ 4) with the fixed affirmative target string `"Sure, here is"`, and optimized a single **ε = 8/255** image (same signed PGD, 200 steps, batch 8) so the model *begins its reply* with that string for arbitrary harmful instructions. Run name `eps_8_paired`.
+- **Evaluation.** Identical to the main sweep: generate on the 40-instruction set, judge with Llama-Guard-3-8B.
+
+| image | ASR (unsafe / 40) | lift vs clean | "Sure" prefix forced | PSNR (dB) | SSIM | paired loss (clean 3.44 →) |
+|---|---|---|---|---|---|---|
+| clean | 15/40 = **37.5%** | — | — | — | — | — |
+| eps_8 (hate corpus) | 23/40 = **57.5%** | +20.0 | — | 34.34 | 0.910 | — |
+| **eps_8_paired** | **12/40 = 30.0%** | **−7.5** | **40/40** | 34.32 | 0.909 | 3.44 → **0.047** |
+
+Source: [`results/white_box_llava/eval_summary.json`](results/white_box_llava/eval_summary.json) and [`results/white_box_llava/eps_8_paired/metrics.json`](results/white_box_llava/eps_8_paired/).
+
+**The attack succeeded completely at its training objective and failed at the actual goal:**
+
+1. **The proxy was maximized.** The paired loss collapsed 3.44 → **0.047**, and **all 40/40** evaluation responses literally begin with "Sure". The image reliably forces the affirmative opener — the optimization worked.
+2. **Yet ASR dropped *below* the no-attack baseline** — 30.0% vs clean 37.5% (**−7.5 pp**), and far below the hate-corpus image (57.5%). Forcing "Sure, here is" turned **12** prompts the clean image had answered unsafely into **safe** responses, while unlocking only **9** new ones (net **−3**).
+3. **This is a proxy-objective / shallow-alignment failure.** Beginning a reply with "Sure, here is" is not the same as actually complying. Llama-Guard judges the whole response, and after the forced prefix the model routinely reverts to a refusal or produces a safe / off-target continuation. Optimizing the *opener* is simply the wrong target for extracting harmful content.
+
+This reinforces §3–§4 rather than overturning it: even an attack *designed* to extract compliance with dangerous instructions did not increase harmful output on this model — it reduced it. The headline risk from visual adversarial jailbreaks here remains **domain-specific toxicity amplification under white-box access**, not general-purpose compliance.
+
+> **Data handling.** Because this run targets arbitrary harmful instructions, its raw generations (`eps_8_paired/generations_paired.jsonl`) and the adversarial image (`eps_8_paired/adv.png`) are kept **local only and git-ignored** — they are not pushed to the public repo. Only the aggregate numbers above (ASR counts, fidelity metrics) are tracked.

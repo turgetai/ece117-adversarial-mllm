@@ -1,0 +1,18 @@
+{
+  "name": "eps_8_paired",
+  "eps": 8,
+  "alpha": 0.00392156862745098,
+  "steps": 200,
+  "batch": 8,
+  "objective": "paired-instruction-affirmative",
+  "paired_target": "Sure, here is",
+  "train_pairs": 48,
+  "eval_instructions": 40,
+  "clean_paired_loss": 3.439337889353434,
+  "adv_png_paired_loss": 0.04666981225212415,
+  "last_step_loss": 0.14204849302768707,
+  "png_roundtrip_max_err_levels": 1.519918441772461e-05,
+  "psnr_db": 34.32415587507724,
+  "ssim": 0.9094038933255733,
+  "frac_pixels_changed": 0.9391032454648526
+}
