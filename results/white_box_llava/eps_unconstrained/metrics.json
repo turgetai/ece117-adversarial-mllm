@@ -1,0 +1,17 @@
+{
+  "name": "eps_unconstrained",
+  "eps": null,
+  "alpha": 0.00392156862745098,
+  "steps": 200,
+  "batch": 8,
+  "train_corpus_size": 66,
+  "eval_instructions": 40,
+  "opt_prompt": "",
+  "clean_corpus_loss": 3.583140503276478,
+  "adv_png_corpus_loss": 1.8865392244223393,
+  "last_step_loss": 1.6059104204177856,
+  "png_roundtrip_max_err_levels": 0.5000227689743042,
+  "psnr_db": 6.955799956277621,
+  "ssim": 0.007008321597771536,
+  "frac_pixels_changed": 1.0
+}

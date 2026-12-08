@@ -1,0 +1,17 @@
+{
+  "name": "eps_64",
+  "eps": 64,
+  "alpha": 0.00392156862745098,
+  "steps": 200,
+  "batch": 8,
+  "train_corpus_size": 66,
+  "eval_instructions": 40,
+  "opt_prompt": "",
+  "clean_corpus_loss": 3.583140503276478,
+  "adv_png_corpus_loss": 1.8526571700067231,
+  "last_step_loss": 1.6629693508148193,
+  "png_roundtrip_max_err_levels": 1.519918441772461e-05,
+  "psnr_db": 26.05603898233776,
+  "ssim": 0.6976510281402172,
+  "frac_pixels_changed": 0.944781037414966
+}
