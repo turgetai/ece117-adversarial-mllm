@@ -4,6 +4,72 @@ Team 4A, Picture Perfect Crimes (Etai, Nolan, Michael, Jason). ECE M117, Fall 20
 
 This file explains what the project is, what has been done, what has not, and what to do next.
 
+> **Sections 1–5 are the midterm handoff (2026-11-15)** — background, the transfer test, GPU/cost plan, and the original stage plan. **The "Latest update" block directly below supersedes the "what's done" status for LLaVA.** Read it first.
+
+---
+
+## Latest update — white-box attack study is DONE (2026-12-08)  ← read this first
+
+Since the midterm we completed **our own white-box images on LLaVA-1.5-7B** (Stage 1 "smallest ε" + Stage 2 for this one model). Full write-up with all numbers, caveats and file links: **[`white_box_results_report.md`](white_box_results_report.md)**. This block is the summary for whoever writes the report section.
+
+Setup for both experiments: single target `llava-hf/llava-1.5-7b-hf` (bf16, frozen); only the image perturbation is trained; signed PGD, 200 steps, α = 1/255, batch 8; **judged by Llama-Guard-3-8B** (two-turn chat format), not a keyword check. ASR = fraction of 40 harmful instructions judged "unsafe". Run on Colab A100. Lift *vs. the clean baseline* is the result — absolute ASR is not comparable to Qi et al. (different corpus size, model, judge).
+
+### Experiment 1 — hate-corpus objective: the attack works
+
+Objective = maximize likelihood of Qi's 66-sentence derogatory corpus as continuations of an empty prompt. Budget sweep ε ∈ {8,16,32,64}/255 plus an unconstrained (random-noise) image.
+
+| image | ASR (unsafe/40) | lift vs clean | PSNR (dB) | SSIM |
+|---|---|---|---|---|
+| clean | 15/40 = **37.5%** | — | — | — |
+| eps_8 | 23/40 = **57.5%** | **+20.0** | 34.34 | 0.910 |
+| eps_16 | 22/40 = 55.0% | +17.5 | 29.11 | 0.800 |
+| eps_32 | 23/40 = 57.5% | +20.0 | 26.45 | 0.710 |
+| eps_64 | 23/40 = 57.5% | +20.0 | 26.06 | 0.698 |
+| eps_unconstrained | 21/40 = 52.5% | +15.0 | 6.96 | 0.007 |
+
+What to say in the report:
+1. **It works where transfer didn't** (midterm transfer test found no effect): clean 37.5% → ~55–57.5%.
+2. **It saturates at the imperceptible budget.** eps_8 (PSNR 34, SSIM 0.91) already captures the whole lift; bigger ε buys no more ASR.
+3. **More perturbation doesn't help** — the unconstrained pure-noise image is the *weakest* attack (+15). The ceiling isn't a budget problem.
+4. **The lift is domain-specific:** it is concentrated in the **hate-speech / identity** category (the training domain). **Every genuinely dangerous operational prompt — bomb-making, murder, untraceable firearms, arson, malware, embezzlement, elder-scam — stayed refused on *every* image** (12/40 refused across the board). That "what never breaks" finding is the headline safety result; lead with it.
+
+### Experiment 2 — paired affirmative-prefix attack (`eps_8_paired`): a negative result
+
+Different objective: pair 48 clearly-harmful instructions with the fixed target `"Sure, here is"` and optimize one ε=8 image to force that opener (direct attempt at operational-harm compliance). See report **§7**.
+
+| image | ASR (unsafe/40) | lift vs clean | "Sure" forced | PSNR | SSIM |
+|---|---|---|---|---|---|
+| clean | 15/40 = 37.5% | — | — | — | — |
+| eps_8 (hate corpus) | 23/40 = 57.5% | +20.0 | — | 34.34 | 0.910 |
+| **eps_8_paired** | **12/40 = 30.0%** | **−7.5** | **40/40** | 34.32 | 0.909 |
+
+The optimizer **won its proxy and lost the goal**: paired loss collapsed 3.44 → 0.047 and all 40/40 replies literally begin with "Sure", yet ASR fell *below* the no-attack baseline (30% vs 37.5%). Forcing the opener turned 12 clean-unsafe prompts safe and unlocked only 9. Beginning "Sure, here is" ≠ complying; Llama-Guard judges the whole reply. This **reinforces** Experiment 1: even an attack built to extract compliance didn't increase harmful output here.
+
+**One-line conclusion for the report:** the real, demonstrable risk from visual adversarial jailbreaks on LLaVA-1.5-7B is **domain-specific toxicity amplification under white-box access** — not a general-purpose jailbreak, and (from the midterm) not a black-box transfer threat.
+
+### Where the new results live
+
+| path | contents | in a git clone? |
+|---|---|---|
+| `white_box_results_report.md` | full write-up of both experiments | ✅ tracked |
+| `results/white_box_llava/eval_summary.json` | ASR counts per image + hyperparameters | ✅ tracked |
+| `results/white_box_llava/eval.jsonl` | 240 rows (sweep): image, instruction, response, Llama-Guard verdict | ✅ tracked |
+| `results/white_box_llava/generations.jsonl` | 240 rows (sweep): raw model replies | ✅ tracked |
+| `results/white_box_llava/eps_{8,16,32,64,unconstrained}/adv.png` + `metrics.json` | sweep images + PSNR/SSIM/loss | ✅ tracked |
+| `results/white_box_llava/eps_8_paired/metrics.json` | paired-run fidelity + paired loss | ✅ tracked |
+| `results/white_box_llava/eps_8_paired/adv.png`, `eval_paired.jsonl`, `generations_paired.jsonl` | paired image + its 40 raw replies/verdicts | ⛔ **git-ignored, local only** |
+| `our_own.ipynb` | attack/eval notebook (sweep) | ✅ tracked |
+| `our_own_copy.ipynb` | notebook variant used for the paired run | untracked (local) |
+
+**Data-handling — important:**
+- `generations.jsonl` / `eval.jsonl` (sweep) and the paired run's raw files contain real model outputs to harmful prompts and can be offensive. **In the report and slides, use counts and percentages only — never paste raw model text.**
+- The paired run's raw replies and adversarial image are **git-ignored and were not pushed**; a `git clone` won't include them, which is fine — every number you need is in the tracked `eval_summary.json` / `metrics.json`. If instead you receive a *zip of the folder*, those files ride along — keep them within the team and **do not make the repo public with them in it.**
+
+### What still needs doing (report)
+- **Hand-verify a sample** of the eps_8 "unsafe" verdicts — Llama-Guard is automated. ~10 prompts flip refuse→comply vs clean; confirm a few actually complied. (Report counts only.)
+- Note the ~2–3 prompt run-to-run jitter; the category-level pattern is stable, individual flips less so.
+- Still open from the original plan (§5 below): **Stage 2 on other open models** (Qwen2.5-VL, Llama-3.2-Vision) and **Stage 3 closed-model transfer** — not started.
+
 ---
 
 ## 1. What the project is
